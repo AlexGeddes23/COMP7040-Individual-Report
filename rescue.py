@@ -18,6 +18,7 @@ TABLETOP_CORNERS = None
 HOME = (0.0, 0.0)
 PICKUP_DISTANCES = (50, 100, 150.0, 180.0)
 PICKUP_FACES = 4
+PICKUP_OBSERVATIONS = 3
 LOAD_EXTRA_CLEARANCE = 0.0
 
 
@@ -46,11 +47,13 @@ class Rescue:
 
     def choose_pickup(self):
         particle = self.slam.pf.representative()
+        cubes = [(cube_id, landmark) for cube_id, landmark in particle.landmarks.items()
+                 if landmark.kind == 'cube' and cube_id not in self.delivered]
+        if not cubes:
+            return None
         planner = self.slam.planner()
         points = []
-        for cube_id, landmark in particle.landmarks.items():
-            if landmark.kind != 'cube' or cube_id in self.delivered:
-                continue
+        for cube_id, landmark in cubes:
             for face in range(PICKUP_FACES):
                 heading = landmark.mean[2] + face * 2 * math.pi / PICKUP_FACES
                 for distance in PICKUP_DISTANCES:
@@ -58,6 +61,8 @@ class Rescue:
                     cell = planner.candidate_cell(point)
                     if cell is not None:
                         points.append((cell, cube_id))
+        if not points:
+            return None
         best = None
         cells = {cell for cell, _ in points}
         planner.search(cells, lambda: self.robot.expired(self.robot.deadline))
@@ -82,15 +87,39 @@ class Rescue:
         if not system.turn_to(math.atan2(delta[1], delta[0])):
             self.status = 'pickup_navigation_failed'
             return False
-        motion, completed = self.robot.pickup_cube(cube_id)
-        # assume the SDK action picked up the cube
-        system.remove_landmark(cube_id)
-        self.carried = cube_id
-        system.extra_clearance = LOAD_EXTRA_CLEARANCE
-        system.update_relative(motion)
-        if not completed or system.cliff():
+        # require a fresh detection before attempting pickup
+        self.robot.release_observation(cube_id)
+        system.update()
+        if (system.observation is None or system.cliff()
+                or self.robot.expired(self.robot.deadline)):
             self.status = 'pickup_interrupted'
             return False
+        if cube_id not in system.observation['visible_cubes']:
+            self.status = 'pickup_failed'
+            return False
+        motion, completed = self.robot.pickup_cube(cube_id)
+        # discard the old cube position and update odometry before verification
+        self.robot.ignored_cube = cube_id
+        system.remove_landmark(cube_id)
+        system.update_relative(motion)
+        if not completed or system.cliff() or self.robot.expired(self.robot.deadline):
+            self.status = 'pickup_interrupted'
+            return False
+        # clear old detections and look for the cube again
+        self.robot.release_observation(cube_id)
+        for _ in range(PICKUP_OBSERVATIONS):
+            system.update()
+            if (system.observation is None or system.cliff()
+                    or self.robot.expired(self.robot.deadline)):
+                self.status = 'pickup_interrupted'
+                return False
+            if cube_id in system.observation['visible_cubes']:
+                self.status = 'pickup_failed'
+                return False
+        # assume pickup succeeded if the cube is no longer visible
+        self.robot.ignored_cube = cube_id
+        self.carried = cube_id
+        system.extra_clearance = LOAD_EXTRA_CLEARANCE
         self.log('picked_up', cube_id)
         return True
 
@@ -158,9 +187,9 @@ class Rescue:
                     replans = 0
                     recoveries = 0
                     continue
-                if self.status != 'pickup_navigation_failed':
+                if self.status not in ('pickup_navigation_failed', 'pickup_failed'):
                     break
-            # replan the pickup or return route after a navigation failure
+            # retry failed pickup or return navigation
             replans += 1
             if replans > MAX_REPLANS:
                 if recoveries >= MAX_RECOVERY_ATTEMPTS:

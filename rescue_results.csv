@@ -1,0 +1,13 @@
+environment,noise,seed,particles,duration_limit_s,computation_limit_s,computation_s,known_tabletop_bounds,status,discovered,reported_delivered,rescued,false_deliveries,complete,elapsed_s,distance_mm,pickup_attempts,recoveries,cliff_events,collision_stops,pose_rmse_mm
+open,ideal,7,500,600.0,600.0,2.32,True,complete,3,3,3,0,True,129.91,1876.01,3,0,0,0,12.84
+open,noisy,7,500,600.0,600.0,4.06,True,complete,3,3,2,1,False,160.95,2384.36,4,0,0,0,35.54
+open,noisy,8,500,600.0,600.0,10.51,True,complete,3,3,3,0,True,178.95,2505.89,4,0,0,0,14.05
+open,noisy,9,500,600.0,600.0,7.36,True,complete,3,3,3,0,True,194.8,2697.18,3,0,0,0,29.41
+four_walls,ideal,7,500,600.0,600.0,11.6,True,complete,3,3,3,0,True,220.54,3153.53,4,1,0,0,16.67
+four_walls,noisy,7,500,600.0,600.0,4.65,True,complete,3,3,3,0,True,180.58,2762.02,8,1,0,0,71.94
+four_walls,noisy,8,500,600.0,600.0,25.72,True,complete,3,3,3,0,True,346.87,4874.32,4,6,1,1,60.72
+four_walls,noisy,9,500,600.0,600.0,6.89,True,complete,3,3,3,0,True,237.69,3464.72,6,3,0,1,35.55
+complex,ideal,7,500,600.0,600.0,11.18,True,complete,3,3,3,0,True,206.81,3019.96,3,2,0,0,12.33
+complex,noisy,7,500,600.0,600.0,3.67,True,recovery_failed,3,1,1,0,False,95.08,1153.71,3,7,0,6,17.61
+complex,noisy,8,500,600.0,600.0,5.96,True,complete,3,3,3,0,True,176.41,2758.11,4,1,0,0,32.42
+complex,noisy,9,500,600.0,600.0,5.53,True,complete,3,3,3,0,True,190.12,3047.84,4,2,0,1,13.85
